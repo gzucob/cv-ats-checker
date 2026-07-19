@@ -1,9 +1,10 @@
 # cv-ats-checker
 
-Uma [Claude Skill](https://www.anthropic.com/news/skills) que analisa a
-compatibilidade de um currículo/CV (PDF ou DOCX) com sistemas ATS
-(Applicant Tracking Systems) — os softwares que triagem currículos
-automaticamente antes que um recrutador humano os veja.
+Uma skill para IA que analisa a compatibilidade de um currículo/CV (PDF ou
+DOCX) com sistemas ATS (Applicant Tracking Systems) — os softwares que
+triagem currículos automaticamente antes que um recrutador humano os veja.
+Funciona com qualquer modelo de IA que tenha acesso a ferramentas similares
+(bash, leitura/escrita de arquivos, web fetch).
 
 ## O que ela faz
 
@@ -62,7 +63,10 @@ cv-ats-checker/
 
 ## Como instalar
 
-Esta skill segue o formato de [Claude Skills](https://docs.claude.com/en/docs/claude-code/skills) — funciona em qualquer produto que suporte esse formato (Claude Code, Claude Agent SDK, Cowork, Claude.ai).
+Esta skill segue o formato de
+[Skills](https://docs.claude.com/en/docs/claude-code/skills) — funciona em
+qualquer produto que suporte esse formato (Claude Code, Claude Agent SDK,
+Cowork, Claude.ai, OpenCode, entre outros).
 
 **No Cowork ou Claude.ai:**
 
@@ -73,13 +77,24 @@ Esta skill segue o formato de [Claude Skills](https://docs.claude.com/en/docs/cl
 2. Envie o arquivo `.skill` na conversa e clique em "Save skill" quando a
    opção aparecer.
 
-**No Claude Code:**
+**No Claude Code ou terminais similares (OpenCode, etc.):**
 
 1. Clone este repositório (ou copie a pasta `cv-ats-checker/`) para dentro
    da pasta de skills do seu projeto ou perfil (`.claude/skills/`).
-2. A skill é carregada automaticamente na próxima sessão — Claude aciona
+2. A skill é carregada automaticamente na próxima sessão — o modelo aciona
    ela sozinho quando o pedido é sobre revisar currículo, compatibilidade
    com ATS, ou as plataformas cobertas (Gupy, Indeed, LinkedIn).
+
+**Via URL do repositório:**
+
+Se o seu modelo de IA tiver acesso a internet (web fetch), basta colar a
+URL do repositório e pedir para ele instalar:
+
+> https://github.com/gzucob/cv-ats-checker
+> Instale esta skill para mim.
+
+O modelo vai baixar os arquivos, criar a pasta correta e configurar
+automaticamente.
 
 ## Dependências
 
@@ -90,9 +105,14 @@ Os scripts em `scripts/` precisam de Python 3 com `pdfplumber` e
 pip install pdfplumber python-docx
 ```
 
+No Windows, use `python` em vez de `python3`. O script detecta o encoding
+do terminal automaticamente (resolve `UnicodeEncodeError` no cp1252).
+
 Para o fluxo de edição de currículo (`references/workflow_edicao.md`),
 também é útil ter o LibreOffice (`soffice`) e o Poppler (`pdftoppm`)
 disponíveis, usados para converter e conferir visualmente o resultado.
+No Windows, o LibreOffice pode estar em
+`"C:\Program Files\LibreOffice\program\soffice.exe"`.
 
 ## Limitações
 

@@ -62,7 +62,12 @@ conferir visualmente — não confie só na leitura do texto extraído, porque
 formatação (negrito, cor, alinhamento) não aparece nela:
 
 ```bash
+# Linux / macOS
 soffice --headless --convert-to pdf --outdir <pasta_saida> <arquivo.docx>
+pdftoppm -png -r 150 <arquivo.pdf> <prefixo_pagina>
+
+# Windows (LibreOffice — caminho padrão de instalação)
+"C:\Program Files\LibreOffice\program\soffice.exe" --headless --convert-to pdf --outdir <pasta_saida> <arquivo.docx>
 pdftoppm -png -r 150 <arquivo.pdf> <prefixo_pagina>
 ```
 

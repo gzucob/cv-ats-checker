@@ -16,12 +16,17 @@ Uso:
 Saída: JSON no stdout.
 """
 
+import io
 import sys
 import json
 import re
 import zipfile
 from pathlib import Path
 from collections import Counter
+
+# Garante que o stdout aceite Unicode (resolve cp1252 no Windows)
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 # --------------------------------------------------------------------------
 # Padrões usados nas heurísticas de texto (PT-BR e EN, já que currículos
@@ -150,6 +155,25 @@ def analyze_contact_info(text: str):
     }
 
 
+def _group_words_into_lines(words, y_tolerance=2.0):
+    """Agrupa palavras em linhas por proximidade vertical."""
+    if not words:
+        return []
+    sorted_words = sorted(words, key=lambda w: (w["top"], w["x0"]))
+    lines, current_line, current_top = [], [sorted_words[0]], sorted_words[0]["top"]
+    for w in sorted_words[1:]:
+        if abs(w["top"] - current_top) <= y_tolerance:
+            current_line.append(w)
+        else:
+            current_line.sort(key=lambda w: w["x0"])
+            lines.append(current_line)
+            current_line = [w]
+            current_top = w["top"]
+    current_line.sort(key=lambda w: w["x0"])
+    lines.append(current_line)
+    return lines
+
+
 # --------------------------------------------------------------------------
 # PDF
 # --------------------------------------------------------------------------
@@ -167,6 +191,10 @@ def analyze_pdf(path: str):
         "provavel_layout_multicoluna": False,
         "possui_imagens": False,
         "num_imagens": 0,
+        "possui_cabecalho_com_conteudo": False,
+        "possui_rodape_com_conteudo": False,
+        "conteudo_cabecalho": "",
+        "conteudo_rodape": "",
         "fontes_usadas": [],
         "fontes_nao_padrao": [],
         "texto_completo": "",
@@ -177,6 +205,10 @@ def analyze_pdf(path: str):
     total_images = 0
     total_tables = 0
     multicolumn_pages = 0
+    header_zone_lines_by_page = []
+    footer_zone_lines_by_page = []
+    header_zone_original_by_page = []
+    footer_zone_original_by_page = []
 
     with pdfplumber.open(path) as pdf:
         result["paginas"] = len(pdf.pages)
@@ -253,6 +285,69 @@ def analyze_pdf(path: str):
                         and right_mass >= 15
                     ):
                         multicolumn_pages += 1
+
+            # heurística de header/footer: texto nos 10% superior/inferior
+            # que aparece em ≥2 páginas é provável cabeçalho/rodapé.
+            if words and page.height:
+                header_threshold = page.height * 0.10
+                footer_threshold = page.height * 0.90
+
+                page_header_texts = set()
+                page_footer_texts = set()
+                page_header_original = []
+                page_footer_original = []
+
+                for line_words in _group_words_into_lines(words):
+                    line_top = line_words[0]["top"]
+                    line_text = " ".join(w["text"] for w in line_words).strip()
+                    if not line_text:
+                        continue
+                    if line_top < header_threshold:
+                        page_header_texts.add(line_text.lower())
+                        page_header_original.append(line_text)
+                    elif line_top > footer_threshold:
+                        page_footer_texts.add(line_text.lower())
+                        page_footer_original.append(line_text)
+
+                header_zone_lines_by_page.append(page_header_texts)
+                footer_zone_lines_by_page.append(page_footer_texts)
+                header_zone_original_by_page.append(page_header_original)
+                footer_zone_original_by_page.append(page_footer_original)
+
+    # header/footer: repete em ≥2 páginas?
+    if len(header_zone_lines_by_page) >= 2:
+        all_header_texts = set()
+        for ps in header_zone_lines_by_page:
+            all_header_texts |= ps
+        for text in all_header_texts:
+            count = sum(1 for ps in header_zone_lines_by_page if text in ps)
+            if count >= 2:
+                result["possui_cabecalho_com_conteudo"] = True
+                for originals in header_zone_original_by_page:
+                    for orig in originals:
+                        if orig.lower() == text:
+                            result["conteudo_cabecalho"] = orig
+                            break
+                    if result["conteudo_cabecalho"]:
+                        break
+                break
+
+    if len(footer_zone_lines_by_page) >= 2:
+        all_footer_texts = set()
+        for ps in footer_zone_lines_by_page:
+            all_footer_texts |= ps
+        for text in all_footer_texts:
+            count = sum(1 for ps in footer_zone_lines_by_page if text in ps)
+            if count >= 2:
+                result["possui_rodape_com_conteudo"] = True
+                for originals in footer_zone_original_by_page:
+                    for orig in originals:
+                        if orig.lower() == text:
+                            result["conteudo_rodape"] = orig
+                            break
+                    if result["conteudo_rodape"]:
+                        break
+                break
 
     full_text = "\n".join(all_text_parts)
     result["texto_completo"] = full_text

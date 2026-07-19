@@ -29,9 +29,53 @@ formatação — por isso os dois eixos são avaliados separadamente.
 
 ## Fluxo de trabalho
 
+### Ambiente e compatibilidade
+
+Antes de rodar qualquer comando, detecte o ambiente de execução usando
+as variáveis expostas no system prompt:
+
+**Sistema operacional** — a variável `Platform` indica o SO
+(ex.: `win32`, `linux`, `darwin`). Use-a para escolher os comandos
+corretos:
+
+| Platform | Comando Python | LibreOffice | Poppler |
+|----------|---------------|-------------|---------|
+| `win32` | `python` | `"C:\Program Files\LibreOffice\program\soffice.exe"` | `pdftoppm` (precisa estar no PATH) |
+| `linux`, `darwin` | `python3` | `soffice` | `pdftoppm` |
+
+Se `Platform` não estiver disponível, tente `python3` primeiro; se
+falhar com "command not found", use `python`.
+
+**Modelo de IA** — o system prompt expõe o nome do modelo
+(ex.: `opencode/mimo-v2-5-free`). Isso define quais ferramentas estão
+disponíveis. Modelos em terminais (OpenCode, Claude Code) têm acesso a
+`bash`, `read`, `write`, `edit`, `webfetch`, `websearch`. Modelos em
+interfaces web (Claude.ai, ChatGPT) podem não ter acesso direto ao
+filesystem — nesse caso, instrua o usuário a rodar os scripts
+manualmente e colar a saída no chat.
+
+**Dependências Python** — antes de rodar os scripts, confirme que as
+bibliotecas estão instaladas:
+
+```bash
+python -c "import pdfplumber; import docx"
+```
+
+Se falhar, instrua o usuário: `pip install pdfplumber python-docx`.
+
 ### 1. Obtenha o arquivo e o contexto
 
-- Se o usuário já anexou um PDF ou DOCX, use esse arquivo.
+- Se o usuário anexou **um único** PDF ou DOCX, use esse arquivo.
+- Se o usuário anexou **mais de um arquivo** (ex: PDF e DOCX do mesmo
+  currículo, ou duas versões diferentes), **não analise automaticamente** —
+  pergunte qual arquivo ele quer que seja analisado. Na mesma pergunta,
+  ofereça a opção de comparar os arquivos (usando
+  `scripts/compare_versions.py`), já que isso pode revelar diferenças de
+  parseabilidade entre formatos (ex: o DOCX preserva listas nativas do Word
+  que o PDF pode perder). Exemplo de pergunta:
+  > Você enviou dois arquivos: `curriculo.pdf` e `curriculo.docx`. Qual de
+  >les eu analiso? Quer também que eu compare os dois para ver se um tem
+  >vantagens de formatação sobre o outro?
 - Se ele colou o texto do currículo direto no chat em vez de anexar um
   arquivo, você perde a capacidade de checar formatação/parseabilidade real
   (tabelas, colunas, fontes, imagens não existem em texto puro) — avise
@@ -65,10 +109,14 @@ formatação — por isso os dois eixos são avaliados separadamente.
     fazem parsing direto de um arquivo enviado.
 - Pergunte (ou confira se ele já mencionou) se há uma **vaga específica**
   para comparar o currículo. Não é obrigatório ter uma vaga — sem ela, a
-  skill ainda faz a análise de compatibilidade geral com ATS — mas se
-  houver, a correspondência de palavras-chave fica muito mais precisa e
-  acionável. Se o usuário não mencionar, pergunte uma vez; se ele não tiver
-  ou não quiser fornecer, siga em frente sem.
+  skill ainda faz a análise de compatibilidade geral com ATS — mas avise
+  explicitamente que **a pontuação é uma estimativa sem vaga** e que o
+  score pode mudar significativamente (para cima ou para baixo) quando
+  comparado com uma descrição de vaga real, já que a correspondência de
+  palavras-chave é o peso maior da avaliação. Se o usuário não mencionar,
+  pergunte uma vez; se ele não tiver ou não quiser fornecer, siga em
+  frente sem, mas inclua no relatório final um aviso de que a pontuação
+  sem vaga é orientativa.
   - Se a vaga vier **por link** em vez de texto colado, ou se o pedido for
     de uma comparação mais rigorosa (requisitos obrigatórios vs.
     desejáveis, não só "bate ou não bate"), siga
@@ -78,13 +126,19 @@ formatação — por isso os dois eixos são avaliados separadamente.
 
 ### 2. Rode a extração de sinais estruturais
 
-Use `scripts/analyze_resume.py` para extrair sinais objetivos do arquivo:
+Use `scripts/analyze_resume.py` para extrair sinais objetivos do arquivo.
+Escolha o comando conforme detectado na seção "Ambiente e compatibilidade":
 
 ```bash
+# Linux / macOS
 python3 scripts/analyze_resume.py caminho/para/curriculo.pdf
-# ou
-python3 scripts/analyze_resume.py caminho/para/curriculo.docx
+
+# Windows
+python scripts/analyze_resume.py caminho\para\curriculo.pdf
 ```
+
+Se o modelo não tiver acesso a shell, peça ao usuário que rode o comando
+e cole a saída (JSON) no chat.
 
 O script devolve um JSON com fatos mecânicos — existência de tabelas,
 layout em múltiplas colunas, caixas de texto, PDF escaneado (sem texto
@@ -96,6 +150,12 @@ trabalho mecânico que seria tedioso e propenso a erro fazer manualmente
 *parecer* organizado em coluna única mas estar armazenado em ordem
 diferente). Trate a saída dele como evidência, não como veredito — a
 interpretação e a pontuação são feitas por você, com base na rubrica.
+
+**Encoding no Windows**: o script redireciona o stdout para UTF-8
+automaticamente quando detecta cp1252 (encoding padrão do Windows),
+evitando `UnicodeEncodeError` ao imprimir caracteres como setas (→),
+bullets (•) ou acentos. Não é necessário setar `PYTHONIOENCODING` antes
+de rodar — o próprio script resolve.
 
 Se o arquivo for um PDF exportado de um cadastro de plataforma tipo Gupy
 (ver passo 1), essa extração ainda é útil para ler o texto e checar erros
@@ -131,7 +191,9 @@ Estruture a resposta assim:
 1. **Pontuação geral** (0-100) com um resumo de 1-2 frases do veredito geral.
    Para Gupy, deixe claro que não existe uma nota fixa — a Gaia calcula um
    percentual por vaga, então sem uma vaga específica a resposta é sobre a
-   qualidade geral dos campos, não um número.
+   qualidade geral dos campos, não um número. Se a análise foi sem vaga
+   específica, inclua um aviso de que a pontuação é orientativa e pode mudar
+   significativamente ao ser comparada com uma descrição de vaga real.
 2. **Problemas críticos de parseabilidade**, se houver — o que pode fazer o
    ATS simplesmente não ler partes do currículo. Priorize isso porque é o
    que mais custa caro. (Não aplicável ao fluxo Gupy.)
@@ -174,7 +236,11 @@ Se o usuário quiser saber o que mudou entre duas versões (ou se uma
 edição realmente melhorou o resultado), rode:
 
 ```bash
+# Linux / macOS
 python3 scripts/compare_versions.py <versao_antiga> <versao_nova>
+
+# Windows
+python scripts/compare_versions.py <versao_antiga> <versao_nova>
 ```
 
 Isso gera um relatório em Markdown com a diferença dos sinais estruturais

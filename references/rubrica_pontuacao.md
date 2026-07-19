@@ -28,7 +28,10 @@ conseguir ler o conteúdo corretamente. Isso é binário: ou o ATS lê ou não l
   exótica é a fonte. Fontes decorativas podem gerar caracteres ilegíveis.
 - `possui_cabecalho_com_conteudo` / `possui_rodape_com_conteudo = true` → risco
   moderado quando informação importante (nome, telefone, e-mail) só aparece
-  ali. Muitos parsers ignoram cabeçalho/rodapé.
+  ali. Muitos parsers ignoram cabeçalho/rodapé. Em PDF, a detecção é
+  heurística (baseada em coordenadas verticais e repetição em ≥2 páginas)
+  e menos confiável que em DOCX — um `false` em PDF não descarta a
+  possibilidade de header/footer.
 
 ## 2. Estrutura e seções (20 pts)
 
@@ -46,9 +49,11 @@ conseguir ler o conteúdo corretamente. Isso é binário: ou o ATS lê ou não l
 ## 3. Informações de contato e identificação (10 pts)
 
 - `contato.emails_encontrados` e `contato.telefones_encontrados` vazios no
-  corpo do texto (mesmo que existam no cabeçalho) é um problema real: many
+  corpo do texto (mesmo que existam no cabeçalho) é um problema real: muitos
   ATS descartam cabeçalho/rodapé, então o recrutador pode nunca ver esse
-  contato.
+  contato. Em PDF, se `possui_cabecalho_com_conteudo` for `false`, considere
+  que o contato pode estar no cabeçalho mesmo assim — a detecção é menos
+  confiável que em DOCX.
 - Nome completo deve aparecer no início do corpo do documento, não apenas
   em cabeçalho/imagem.
 
@@ -65,7 +70,10 @@ conseguir ler o conteúdo corretamente. Isso é binário: ou o ATS lê ou não l
   ela lista competências relevantes e específicas (não apenas genéricas como
   "trabalho em equipe")? Termos técnicos estão escritos por extenso E com a
   sigla comum (ex: "Search Engine Optimization (SEO)"), já que alguns ATS
-  buscam por correspondência exata?
+  buscam por correspondência exata? Neste caso, a nota desta categoria é
+  uma estimativa — inclua no relatório final um aviso de que a pontuação
+  pode mudar significativamente com uma descrição de vaga real, já que a
+  correspondência de palavras-chave é o maior peso da avaliação.
 
 ## 5. Qualidade do conteúdo (15 pts)
 
@@ -89,4 +97,6 @@ explique o porquê em 1-2 frases, citando o sinal específico que embasa a
 avaliação. Depois some para uma pontuação geral aproximada (0-100) e dê
 uma lista priorizada de correções — comece pelos problemas de categoria 1
 (parseabilidade), porque são os que mais custam caro: se o parser não lê o
-currículo, nada mais importa.
+currículo, nada mais importa. Se a análise foi feita sem vaga específica,
+inclua um aviso final de que a pontuação é orientativa e pode mudar
+significativamente ao ser comparada com uma descrição de vaga real.

@@ -19,11 +19,16 @@ Se --out não for informado, o relatório é salvo em:
 e o caminho final é impresso no stdout.
 """
 
+import io
 import sys
 import json
 import argparse
 from pathlib import Path
 from datetime import datetime
+
+# Garante que o stdout aceite Unicode (resolve cp1252 no Windows)
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 sys.path.insert(0, str(Path(__file__).parent))
 from analyze_resume import analyze_file  # noqa: E402
