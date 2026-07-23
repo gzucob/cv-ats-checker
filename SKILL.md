@@ -80,33 +80,38 @@ Se falhar, instrua o usuário: `pip install pdfplumber python-docx`.
   arquivo, você perde a capacidade de checar formatação/parseabilidade real
   (tabelas, colunas, fontes, imagens não existem em texto puro) — avise
   disso e faça a análise possível com base apenas no conteúdo textual.
-- **Descubra em qual plataforma/ATS o currículo vai ser usado**, se não
-  estiver claro pelo contexto (o usuário já mencionou Gupy? Anexou um PDF
-  claramente exportado de um cadastro de plataforma, com campos tipo
-  "Cargo:", "Empresa:", "Conquista:"? Ou é um currículo de uso genérico
-  pra aplicar via Indeed, LinkedIn, portal de empresa?). Isso não precisa
-  virar uma pergunta obrigatória toda vez — só pergunte se genuinamente
-  não der pra inferir e isso mudar a análise.
-  - **Se for Gupy** (ou o usuário mencionar Gupy/Gaia/"score da Gupy"),
-    leia `references/plataforma_gupy.md` antes de continuar — o processo
-    de pontuação lá é bem diferente do resto desta skill, e aplicar a
-    rubrica de parseabilidade de arquivo nesse caso é enganoso.
-  - **Se for Indeed** (ou o usuário mencionar Indeed, "Currículo Indeed",
-    ou estiver decidindo entre subir um arquivo e usar o perfil do
-    Indeed), leia `references/plataforma_indeed.md` — lá o candidato
-    escolhe entre um arquivo próprio e um perfil estruturado a cada
-    candidatura, e qual escolher muda a recomendação. Diferente da Gupy, a
-    rubrica padrão de parseabilidade continua valendo para o arquivo em
-    si; a referência só adiciona o contexto de qual caminho escolher.
-  - **Se for LinkedIn** (Easy Apply, ou dúvida entre subir um arquivo e
-    usar o perfil), leia `references/plataforma_linkedin.md` — cobre a
-    diferença entre candidatura (onde o arquivo enviado geralmente é o que
-    chega mesmo) e busca de recrutador (que depende do texto do perfil
-    público, não de arquivo).
-  - Para qualquer outra plataforma (portal próprio de empresa, ATS
-    corporativo tradicional) ou quando não se sabe, siga o fluxo padrão
-    abaixo — é o caso mais comum e cobre a grande maioria dos ATS que
-    fazem parsing direto de um arquivo enviado.
+- **Identifique a plataforma/ATS** antes de analisar. O fluxo depende
+  de qual sistema vai processar o currículo, e cada um funciona de um
+  jeito. A skill não mantém uma lista fixa de plataformas — ela usa o
+  filesystem como registro. Siga esta ordem:
+
+  **1a. Se houver um link da vaga**, extraia o nome da plataforma a
+  partir do domínio da URL (ex: `gupy.io` → "gupy", `pandape.com` →
+  "pandape", `vagas.com` → "vagas") e procure um arquivo
+  `references/plataforma_{nome}.md`. Leia o diretório `references/`
+  antes de tentar abrir qualquer arquivo — não assuma que ele existe.
+  Se existir, leia antes de continuar. Se não existir, dispare o
+  subagent de referências dinâmicas (ver seção abaixo) para pesquisar e
+  criar a referência. Enquanto a referência não está pronta, siga com a
+  rubrica padrão e avise o usuário que a análise pode ser refinada.
+
+  **1b. Se NÃO houver link** (texto colado, arquivo anexado sem URL),
+  tente inferir pelo contexto:
+  - PDF com campos tipo "Cargo:", "Empresa:", "Conquista:" → provável
+    exportação de cadastro de plataforma (Gupy ou similar) — cheque se
+    `references/plataforma_gupy.md` já existe
+  - O usuário mencionou explicitamente uma plataforma → procure a
+    referência correspondente em `references/`
+  - Se não der pra inferir, pergunte uma vez de forma direta:
+    > "Você está se candidatando por qual canal? Se tiver o link da vaga,
+    > consigo identificar automaticamente."
+
+  **1c. Se a plataforma não tiver referência em `references/`** (seja
+  por URL ou menção do usuário), dispare o subagent de referências
+  dinâmicas. Para portais de empresa, ATS corporativo tradicional, ou
+  quando não se sabe, siga o fluxo padrão abaixo — é o caso mais comum
+  e cobre a grande maioria dos ATS que fazem parsing direto de um
+  arquivo enviado.
 - Pergunte (ou confira se ele já mencionou) se há uma **vaga específica**
   para comparar o currículo. Não é obrigatório ter uma vaga — sem ela, a
   skill ainda faz a análise de compatibilidade geral com ATS — mas avise
@@ -260,6 +265,73 @@ ofereça isso de forma proativa ao analisar um currículo, e não presuma
 que a plataforma em questão tem esse campo (nem toda tem). Quando pedido,
 siga `references/resumo_por_vaga.md`.
 
+### Referências dinâmicas de plataforma
+
+Quando uma plataforma/ATS é detectada (por URL, menção do usuário, ou
+contexto) mas não existe um arquivo de referência em `references/`, crie
+um via subagent antes de prosseguir com a análise.
+
+**Como disparar o subagent:**
+
+Use o tipo `general` com o seguinte prompt (substitua `[DOMINIO]` e
+`[URL_DA_VAGA]` pelos valores reais):
+
+```
+A URL [URL_DA_VAGA] aponta para uma plataforma de vagas/ATS. Preciso
+que você faça duas coisas:
+
+PASSO 1 — Identifique a plataforma:
+- Visite a URL e identifique qual plataforma/ATS está sendo usada
+  (ex: Gupy, Pandapé, Vagas.com, Workday, Greenhouse, Lever, Kenoby,
+  ou qualquer outra)
+- Anote o nome exato da plataforma
+
+PASSO 2 — Pesquise como o ATS dela funciona:
+1. O que a plataforma analisa nos currículos (campos, IA, palavras-chave)
+2. Se o candidato envia arquivo (PDF/DOCX) ou preenche campos
+   estruturados
+3. Como funciona o score/filtro de compatibilidade
+4. Se há testes comportamentais ou outros filtros além do currículo
+5. Particularidades que um candidato precisa saber (ex: limite de
+   habilidades, regras de formatação, idioma)
+
+Fontes confiáveis: blog oficial da plataforma, documentação de ajuda,
+artigos de especialistas em recrutamento. Evite conteúdo genérico de
+blogs pessoais sem fundamento.
+
+Salve o resultado em `references/plataforma_[nome_da_plataforma].md`
+seguindo este template:
+
+# [Plataforma] — como a análise de ATS muda nessa plataforma
+
+[Parágrafo introdutório: quando esta referência se aplica, qual o
+domínio da URL que a identifica]
+
+**Nível de confiança:** [alto/médio/baixo] — [justificativa baseada
+na qualidade das fontes encontradas]
+
+## O que a plataforma realmente analisa
+## [Mecânica específica 1 — ex: arquivo vs perfil estruturado]
+## [Mecânica específica 2 — como funciona o score/filtro]
+## [Outros pontos relevantes]
+## Como conduzir a análise quando o usuário menciona [Plataforma]
+```
+
+Se a pesquisa não encontrar informação confiável sobre a plataforma,
+salve o arquivo mesmo assim com um aviso de "baixa confiança" e inclua
+na seção final que a rubrica padrão deve ser usada como fallback.
+
+**Aviso ao usuário (obrigatório na primeira vez):**
+
+Quando uma referência dinâmica for criada durante a sessão, avise o
+usuário:
+
+> "Pesquisei como [Plataforma] funciona e adicionei essa referência
+> ao meu conhecimento. Essa informação é temporária — se você
+> atualizar esta skill, referências criadas por pesquisa serão
+> perdidas. Se quiser preservar, versione a skill (copie a pasta
+> `references/` para um repositório próprio)."
+
 ## Limitações a comunicar quando relevante
 
 - A pontuação é uma estimativa educada, não uma simulação de um ATS real
@@ -276,3 +348,9 @@ siga `references/resumo_por_vaga.md`.
   por dentro (Gupy ou qualquer outra), prefira verificar em vez de
   presumir — esses sistemas mudam com frequência, e passar informação
   errada é pior do que admitir incerteza.
+- Referências dinâmicas (criadas por subagent durante a sessão) podem
+  estar desatualizadas ou incompletas — a qualidade depende das fontes
+  que o subagent encontrar. Use-as como guia, não como verdade absoluta.
+- O subagent de pesquisa não tem acesso ao interior das plataformas — ele
+  busca informação pública. Se algo não for documentado publicamente,
+  admita a limitação em vez de inventar.

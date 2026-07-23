@@ -28,6 +28,11 @@ Funciona com qualquer modelo de IA que tenha acesso a ferramentas similares
   - **LinkedIn**: no Easy Apply, o arquivo enviado geralmente chega
     intacto ao empregador; separadamente, a busca de recrutador depende
     do texto do perfil público (headline e cargo atual pesam muito).
+  - **Qualquer outra plataforma**: quando o usuário informa um link da
+    vaga, a skill identifica o ATS automaticamente pelo domínio da URL,
+    checa se já existe uma referência em `references/`, e se não existir,
+    dispara um subagent para pesquisar como a plataforma funciona e
+    criar a referência na hora — sem precisar de tabela fixa.
 - Compara o currículo com uma vaga específica — texto colado, arquivo ou
   link — categorizando requisitos em obrigatórios, desejáveis e
   comportamentais, e apontando o que está presente, ausente ou coberto
@@ -57,7 +62,10 @@ cv-ats-checker/
 │   ├── plataforma_linkedin.md      # Easy Apply vs. busca de recrutador
 │   ├── comparacao_com_vaga.md      # processo de comparação com uma vaga
 │   ├── workflow_edicao.md          # como editar o currículo com qualidade
-│   └── resumo_por_vaga.md          # ajuda com texto de apresentação por vaga
+│   ├── resumo_por_vaga.md          # ajuda com texto de apresentação por vaga
+│   └── plataforma_*.md             # referências criadas dinamicamente pelo
+│                                   # subagent quando o usuário traz uma
+│                                   # plataforma nova (via URL ou menção)
 └── historico_comparacoes/          # relatórios gerados por compare_versions.py
 ```
 
@@ -83,7 +91,8 @@ Cowork, Claude.ai, OpenCode, entre outros).
    da pasta de skills do seu projeto ou perfil (`.claude/skills/`).
 2. A skill é carregada automaticamente na próxima sessão — o modelo aciona
    ela sozinho quando o pedido é sobre revisar currículo, compatibilidade
-   com ATS, ou as plataformas cobertas (Gupy, Indeed, LinkedIn).
+   com ATS, ou vagas de emprego. Se a plataforma não tiver uma referência
+   prévia, ela é criada automaticamente por um subagent de pesquisa.
 
 **Via URL do repositório:**
 
@@ -122,6 +131,10 @@ No Windows, o LibreOffice pode estar em
 - As informações sobre Gupy, Indeed e LinkedIn misturam documentação
   oficial com fontes especializadas de terceiros; os arquivos de
   referência indicam o nível de confiança de cada afirmação.
+- Referências dinâmicas (criadas por subagent durante o uso) dependem de
+  informação pública e podem estar desatualizadas ou incompletas. São
+  temporárias — se você atualizar a skill, elas serão perdidas. Para
+  preservar, versione a pasta `references/` em um repositório próprio.
 - Feita e testada em português brasileiro; currículos em outros idiomas
   podem precisar de ajustes nas listas de seções/datas reconhecidas em
   `scripts/analyze_resume.py`.
